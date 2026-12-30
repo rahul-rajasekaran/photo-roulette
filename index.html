@@ -46,7 +46,7 @@ input{font:600 16px Nunito,sans-serif;padding:10px 14px;border-radius:12px;borde
   <canvas width="900" height="1140" aria-label="Your Polaroid"></canvas>
   <div class="row" id="sws"></div>
   <input id="loc" aria-label="Location" placeholder="Type where this was" maxlength="40">
-  <div class="row"><button id="save">Save photo</button><button id="again">Spin again</button><button id="back">Home</button></div>
+  <div class="row"><button id="adj">Adjust photo</button><button id="save">Save photo</button><button id="again">Spin again</button><button id="back">Home</button></div>
   <p class="note" id="status" hidden></p>
  </div>
 </main>
@@ -54,7 +54,7 @@ input{font:600 16px Nunito,sans-serif;padding:10px 14px;border-radius:12px;borde
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let photos=[],color='#ffffff',pick,audio,busy=false;
+let photos=[],color='#ffffff',pick,audio,busy=false,ox=0,oy=0,adjusting=false,grab=null;
 const demo=['#ffc2d9','#bfe3ff','#c9f2d0','#ffe79a','#dccbff','#ffd3b0'].map(c=>{
  const k=document.createElement('canvas');k.width=300;k.height=360;const x=k.getContext('2d');
  x.fillStyle=c;x.fillRect(0,0,300,360);x.fillStyle='#fff';x.beginPath();x.arc(210,100,40,0,7);x.fill();
@@ -108,14 +108,16 @@ function spin(){
   start??=t;const k=Math.min((t-start)/dur,1),pos=(1-Math.pow(1-k,3.2))*(n-1);
   $('reel').style.transform=`translateY(${-(n-1-pos)*h}px)`;
   const passed=Math.round(pos);if(passed!==last){last=passed;click()}
-  if(k<1)requestAnimationFrame(step);else setTimeout(()=>{busy=false;$('loc').value=pick.place;draw();show('result')},700);
+  if(k<1)requestAnimationFrame(step);else setTimeout(()=>{busy=false;$('loc').value=pick.place;ox=oy=0;adjust(false);draw();show('result')},700);
  });
 }
 function draw(){
  const x=document.querySelector('canvas').getContext('2d'),im=pick.img,dark=color==='#1c1c1e';
  x.fillStyle=color;x.fillRect(0,0,900,1140);
  const s=Math.min(im.naturalWidth,im.naturalHeight);
- x.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,50,50,800,800);
+ const w=im.naturalWidth*800/s,h=im.naturalHeight*800/s;
+ x.save();x.beginPath();x.rect(50,50,800,800);x.clip();
+ x.drawImage(im,50-(w-800)/2+ox,50-(h-800)/2+oy,w,h);x.restore();
  x.fillStyle=dark?'#fff':'#2b2138';x.font='600 66px Caveat,cursive';
  x.fillText(pick.date?new Date(pick.date).toLocaleString([], {month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Sometime good',55,950,790);
  const place=$('loc').value.trim();
@@ -142,5 +144,31 @@ $('save').onclick=()=>{
   }catch{say('Not saved. Tap Save photo to try again.')}
  });
 };
+const card=document.querySelector('canvas');
+function adjust(on){
+ adjusting=on;grab=null;card.style.touchAction=on?'none':'';card.style.cursor=on?'grab':'';
+ $('adj').textContent=on?'Done adjusting':'Adjust photo';
+ $('status').hidden=!on;$('status').textContent='Drag the photo to reposition it.';
+}
+// How far the photo can move each way before blank space shows
+function limits(){
+ const w=pick.img.naturalWidth,h=pick.img.naturalHeight,s=Math.min(w,h);
+ return [(w-s)*400/s,(h-s)*400/s];
+}
+function release(){
+ if(!grab)return;grab=null;
+ const [mx,my]=limits();
+ if(Math.abs(ox)>mx+.5||Math.abs(oy)>my+.5){ox=oy=0;draw()}
+}
+$('adj').onclick=()=>adjust(!adjusting);
+card.onpointerdown=e=>{if(!adjusting)return;card.setPointerCapture(e.pointerId);grab={x:e.clientX,y:e.clientY,ox,oy}};
+card.onpointermove=e=>{
+ if(!grab)return;
+ const k=900/card.offsetWidth,[mx,my]=limits();
+ ox=mx?grab.ox+(e.clientX-grab.x)*k:0;
+ oy=my?grab.oy+(e.clientY-grab.y)*k:0;
+ draw();
+};
+card.onpointerup=card.onpointercancel=release;
 background();
 </script>
