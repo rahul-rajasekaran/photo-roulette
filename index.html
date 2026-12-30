@@ -98,7 +98,7 @@ function spin(){
  show('machine');
  const n=36,next=()=>photos[Math.random()*photos.length|0];
  pick=next();
- const seq=Array.from({length:n},next);seq[n-1]=pick;
+ const seq=Array.from({length:n},next);seq[0]=pick;
  const h=$('win').clientHeight;
  $('reel').replaceChildren(...seq.map(p=>{const i=new Image();i.src=p.url;i.alt='';i.style.height=h+'px';return i}));
  $('reel').style.transform='';
